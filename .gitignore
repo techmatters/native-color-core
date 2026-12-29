@@ -1,0 +1,6 @@
+build/
+dist/
+.build-ios/
+.build-android/
+*.o
+*.a

@@ -1,0 +1,44 @@
+name: Release artifacts
+# On a version tag, build the three prebuilt artifacts and attach them to the
+# GitHub Release. Consumers (terraso-mobile-client, soil-color-measurement) pin
+# a version and pull these instead of compiling the core — see
+# color-pipeline-reorg-plan.md "Step 1 sketch".
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build mac CLI
+        run: bash scripts/build-macos-cli.sh
+      - name: Build xcframework
+        run: bash scripts/build-xcframework.sh
+      - name: Package
+        run: |
+          mkdir -p out
+          cp macos-cli/build/dng-cli-cpp out/dng-cli-cpp-macos-arm64
+          (cd dist && zip -r ../out/ColorCore-${GITHUB_REF_NAME}.xcframework.zip ColorCore.xcframework)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27
+      - name: Build Android static libs
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash scripts/build-android.sh
+      - name: Package
+        run: (cd dist && zip -r ../colorcore-android-${GITHUB_REF_NAME}.zip android)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: colorcore-android-*.zip
