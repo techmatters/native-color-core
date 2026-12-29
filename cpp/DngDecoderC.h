@@ -123,32 +123,6 @@ bool dngDecoderRenderPreviewRgba(const char* path, int32_t maxDim,
 // No-op on null. Must be paired 1:1 with the render call.
 void dngDecoderFreePreview(uint32_t* bytes);
 
-// --- SPIKE (iOS-only): OpenCV link probe. Implemented in ios/OpenCvProbe.mm
-// against OpenCV; returns the OpenCV build version string (e.g. "4.10.0") to
-// confirm the library links and runs on device. Not implemented on Android
-// (Kotlin returns a stub); remove once the card detector is in. ---
-const char* ddOpenCvVersion(void);
-
-// --- SPIKE (iOS-only): OpenCV WhiBal card detector. Implemented in
-// ios/CardDetectOpenCV.mm. All coordinates FRACTIONAL (0..1) of the upright
-// image. Patch arrays are black, grey, white in that order. ---
-typedef struct {
-  bool found;
-  double confidence;
-  double orientationDeg;
-  double quad[8];          // x0,y0,...,x3,y3 clockwise from card top-left
-  double greyRoi[4];       // x,y,w,h; w < 0 ⇒ none
-  double patchCenters[6];  // blackX,blackY, greyX,greyY, whiteX,whiteY
-  double patchRgb[9];      // black, grey, white mean sRGB 0..255
-  char reason[160];
-} DdCardResultC;
-
-// Detect the card in an already-decoded upright RGB image: `rgb` is interleaved
-// R,G,B (3 bytes/px), length = width*height*3. Fills *out. Returns out->found.
-// Never throws; on any failure sets found=false + reason.
-bool ddDetectCard(const uint8_t* rgb, int32_t width, int32_t height,
-                  DdCardResultC* out);
-
 #ifdef __cplusplus
 }
 #endif
