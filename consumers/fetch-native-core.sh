@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Drop into terraso-mobile-client as dev-client/scripts/fetch-native-core.sh and
+# run it from `postinstall` (and a CI step before prebuild). It downloads the
+# pinned native-color-core artifacts into a gitignored vendor dir, so the native
+# build links the prebuilt instead of compiling the core.
+#
+# "prebuilt-else-source": if vendor/ already holds a SOURCE checkout (submodule),
+# or NATIVE_CORE_SRC=1 is set, it does nothing — the build falls back to compiling
+# from that source. That one mechanism works both locally and in CI.
+set -euo pipefail
+
+REPO="${NATIVE_CORE_REPO:-techmatters/native-color-core}"   # set when hosted
+HERE="$(cd "$(dirname "$0")/.." && pwd)"                    # dev-client/
+VER="$(cat "$HERE/native-core.version")"                   # e.g. v0.1.0
+VENDOR="$HERE/vendor/native-color-core"
+STAMP="$VENDOR/.version"
+
+# Source-checkout / forced-source → leave it to the build's source fallback.
+if [ -n "${NATIVE_CORE_SRC:-}" ] || [ -d "$VENDOR/cpp" ] && [ ! -f "$STAMP" ]; then
+  echo "[native-core] source mode — skipping artifact fetch"; exit 0
+fi
+# Already have the right version.
+if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$VER" ]; then
+  echo "[native-core] $VER already vendored"; exit 0
+fi
+
+echo "[native-core] fetching $REPO@$VER"
+rm -rf "$VENDOR"; mkdir -p "$VENDOR"
+base="https://github.com/$REPO/releases/download/$VER"
+# gh respects auth for private repos; fall back to curl for public.
+dl () { gh release download "$VER" -R "$REPO" -p "$1" -D "$VENDOR" 2>/dev/null \
+        || curl -fsSL "$base/$1" -o "$VENDOR/$1"; }
+
+dl "ColorCore-$VER.xcframework.zip" && (cd "$VENDOR" && unzip -q "ColorCore-$VER.xcframework.zip")
+dl "colorcore-android-$VER.zip"     && (cd "$VENDOR" && unzip -q "colorcore-android-$VER.zip")
+dl "dng-cli-cpp-macos-arm64" || true   # optional; soil-color-measurement is the main CLI user
+
+printf '%s\n' "$VER" > "$STAMP"
+echo "[native-core] vendored $VER → $VENDOR"
